@@ -44,8 +44,11 @@ def admin(acao, dados=None):
     req = urllib.request.Request(
         f'{url}/rest/v1/rpc/amigo_admin', data=corpo, method='POST',
         headers={'apikey': chave, 'Authorization': f'Bearer {chave}', 'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        resp = json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            resp = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f'Supabase respondeu {e.code}: {e.read().decode(errors="replace")[:500]}')
     if resp.get('erro'):
         raise SystemExit('Supabase recusou: ' + resp['erro'])
     return resp

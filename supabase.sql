@@ -168,8 +168,8 @@ begin
   end if;
 
   if p_acao = 'carga' then
-    update amigo.participantes set tirou = null;
-    delete from amigo.participantes;
+    update amigo.participantes set tirou = null where true;
+    delete from amigo.participantes where true;
     insert into amigo.participantes (nome, senha_hash, foto)
       select x->>'nome', x->>'senha_hash', nullif(x->>'foto', '')
         from json_array_elements(p_dados->'participantes') x;
@@ -178,7 +178,7 @@ begin
            data = nullif(p_dados->>'data', ''), valor = nullif(p_dados->>'valor', '')
      where id = 1;
   elsif p_acao = 'zerar' then
-    update amigo.participantes set tirou = null, girou_em = null, tentativas = 0, bloqueado_ate = null;
+    update amigo.participantes set tirou = null, girou_em = null, tentativas = 0, bloqueado_ate = null where true;
   elsif p_acao = 'foto' then
     update amigo.participantes set foto = nullif(p_dados->>'foto', '') where nome = p_dados->>'nome';
   elsif p_acao <> 'ver' then
