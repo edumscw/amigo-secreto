@@ -396,30 +396,84 @@
     el.classList.remove('pula', 'fica'); void el.offsetWidth; el.classList.add('pula');
   }
 
-  let audio;
-  function tique() {
-    if (!somLigado) return;
-    try {
-      audio ||= new (window.AudioContext || window.webkitAudioContext)();
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = 'square'; o.frequency.value = 900 + Math.random() * 200;
-      g.gain.setValueAtTime(0.06, audio.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.05);
-      o.connect(g).connect(audio.destination);
-      o.start(); o.stop(audio.currentTime + 0.05);
-    } catch {}
+  // ---------- Sons (sintetizados, sem arquivos) ----------
+  let audio, mestre, ruido;
+  function prepararAudio() {
+    if (audio) return;
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    mestre = audio.createDynamicsCompressor();
+    mestre.connect(audio.destination);
+    // 2 s de ruído branco, reaproveitado pelo tambor e pelo prato
+    ruido = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const d = ruido.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  function fanfarra() {
+
+  function tiroDeRuido(t, dur, vol, tipo, freq) {
+    const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    src.buffer = ruido;
+    f.type = tipo; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(mestre);
+    src.start(t, Math.random()); src.stop(t + dur);
+  }
+
+  // estalo da catraca a cada fatia
+  function tique() {
     if (!somLigado || !audio) return;
-    [523, 659, 784, 1047].forEach((f, k) => {
-      const o = audio.createOscillator(), g = audio.createGain();
-      const t = audio.currentTime + k * 0.12;
-      o.type = 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.12, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-      o.connect(g).connect(audio.destination);
-      o.start(t); o.stop(t + 0.35);
-    });
+    const t = audio.currentTime;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(1500, t);
+    o.frequency.exponentialRampToValueAtTime(500, t + 0.03);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    o.connect(g).connect(mestre);
+    o.start(t); o.stop(t + 0.05);
+    tiroDeRuido(t, 0.025, 0.25, 'highpass', 3000);
+  }
+
+  // rufar de caixa que cresce durante o giro
+  let rufarTimer = null, rufarNivel = 0;
+  function rufarComecar() {
+    if (!audio) return;
+    rufarParar();
+    rufarNivel = 0.05;
+    rufarTimer = setInterval(() => {
+      if (!somLigado) return;
+      const t = audio.currentTime;
+      tiroDeRuido(t, 0.06, rufarNivel * (0.75 + Math.random() * 0.5), 'bandpass', 1800 + Math.random() * 400);
+    }, 38);
+  }
+  function rufarVolume(p) { rufarNivel = 0.05 + 0.35 * p; }
+  function rufarParar() { clearInterval(rufarTimer); rufarTimer = null; }
+
+  // TCHARAM! — "ta" curto + "raaam" longo, metais + prato
+  function tcharam() {
+    if (!somLigado || !audio) return;
+    const t0 = audio.currentTime + 0.02;
+    const metal = (freqs, t, dur, vol) => {
+      for (const f of freqs) {
+        for (const det of [-6, 6]) {
+          const o = audio.createOscillator(), filt = audio.createBiquadFilter(), g = audio.createGain();
+          o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+          filt.type = 'lowpass';
+          filt.frequency.setValueAtTime(800, t);
+          filt.frequency.linearRampToValueAtTime(3500, t + 0.08);
+          filt.frequency.exponentialRampToValueAtTime(1500, t + dur);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(vol, t + 0.03);
+          g.gain.setValueAtTime(vol, t + dur * 0.6);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(filt).connect(g).connect(mestre);
+          o.start(t); o.stop(t + dur + 0.05);
+        }
+      }
+    };
+    metal([392, 494, 587], t0, 0.16, 0.05);              // "ta"  (Sol maior)
+    metal([523, 659, 784, 1047], t0 + 0.2, 1.6, 0.05);   // "raaam" (Dó maior)
+    tiroDeRuido(t0 + 0.2, 1.8, 0.5, 'highpass', 5000);  // prato
+    tiroDeRuido(t0 + 0.2, 0.25, 0.6, 'lowpass', 150);   // bumbo
   }
 
   $('btn-som').addEventListener('click', () => {
@@ -468,6 +522,7 @@
         rot = inicio + (fim - inicio) * ease(p);
         desenhar();
         aoPassarFatia(agora);
+        rufarVolume(p);
         if (p < 1) requestAnimationFrame(passo); else pronto();
       })(antes);
     });
@@ -500,7 +555,7 @@
     if (!senha) { $('erro').textContent = 'Digite sua senha.'; return; }
 
     // destrava o áudio no clique (exigência dos navegadores)
-    try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+    try { prepararAudio(); audio.resume(); } catch {}
 
     travar(true);
     $('btn-girar').textContent = 'Conferindo…';
@@ -523,12 +578,14 @@
     girando = true;
     $('btn-girar').textContent = 'Girando…';
     desenhar();
+    try { rufarComecar(); } catch {}
     await girarPara(alvo);
+    rufarParar();
 
     const el = $('cara-grande');
     preencherCara(el, alvo);
     el.classList.remove('pula'); void el.offsetWidth; el.classList.add('fica');
-    fanfarra();
+    try { tcharam(); } catch {}
     await new Promise((r) => setTimeout(r, 900));
 
     $('res-ola').textContent = `${nome}, seu amigo secreto é…`;
