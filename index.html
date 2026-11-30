@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Amigo Secreto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f2a1d;
+    --bg2: #143826;
+    --card: #fdf8ee;
+    --ink: #2b2118;
+    --muted: #7a6a58;
+    --red: #c0392b;
+    --red-dark: #962d22;
+    --gold: #e0b33a;
+    --gold-dark: #a87f17;
+    --green: #1e8449;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    font-family: 'Fredoka', system-ui, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 20% 10%, rgba(224,179,58,.12), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(192,57,43,.15), transparent 45%),
+      linear-gradient(160deg, var(--bg), var(--bg2));
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px;
+    overflow-x: hidden;
+  }
+  #neve { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  main { position: relative; z-index: 1; width: 100%; max-width: 460px; }
+  .card {
+    background: var(--card);
+    border-radius: 22px;
+    padding: 24px 20px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.35);
+    text-align: center;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.9rem; color: var(--red); line-height: 1.15; }
+  .sub { margin: 0 0 12px; color: var(--muted); }
+  .info { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .info span { background: #f3e7cf; border-radius: 999px; padding: 4px 12px; font-size: .9rem; }
+
+  /* ----- roleta ----- */
+  .roda-wrap { position: relative; width: 100%; max-width: 380px; margin: 18px auto 14px; aspect-ratio: 1; }
+  #roda { width: 100%; height: 100%; display: block; }
+  .ponteiro {
+    position: absolute; left: 50%; top: -10px; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 18px solid transparent; border-right: 18px solid transparent;
+    border-top: 36px solid var(--red);
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.35));
+    z-index: 2;
+  }
+  .ponteiro.tique { animation: tique .12s ease-out; }
+  @keyframes tique { 50% { transform: translateX(-50%) rotate(-14deg); } }
+
+  /* cara gigante que "salta" quando passa no ponteiro */
+  #cara-grande {
+    position: absolute; left: 50%; top: 50%;
+    width: 62%; aspect-ratio: 1; margin: 0;
+    transform: translate(-50%, -50%) scale(0);
+    border-radius: 50%; overflow: hidden;
+    border: 6px solid var(--gold);
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    pointer-events: none; z-index: 3; opacity: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 5rem; font-weight: 700; color: #fff;
+  }
+  #cara-grande img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #cara-grande.pula { animation: pula .55s cubic-bezier(.2,1.5,.4,1) forwards; }
+  #cara-grande.fica { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  @keyframes pula {
+    0%   { opacity: 0;  transform: translate(-50%, -50%) scale(.1) rotate(-200deg); }
+    45%  { opacity: 1;  transform: translate(-50%, -50%) scale(1.15) rotate(10deg); }
+    70%  { opacity: 1;  transform: translate(-50%, -50%) scale(.95) rotate(-4deg); }
+    100% { opacity: 0;  transform: translate(-50%, -50%) scale(1.05) rotate(0deg); }
+  }
+
+  /* ----- botões de cassino ----- */
+  .controles { display: flex; gap: 10px; align-items: stretch; margin-top: 4px; }
+  .turbo {
+    flex: 0 0 auto; min-width: 92px;
+    font: inherit; font-weight: 700; font-size: 1rem; letter-spacing: .03em;
+    border: 0; border-radius: 14px; cursor: pointer; padding: 10px 12px;
+    color: #3b2a00;
+    background: linear-gradient(180deg, #ffe27a, var(--gold) 55%, #c9961d);
+    box-shadow: 0 5px 0 var(--gold-dark), inset 0 2px 0 rgba(255,255,255,.6);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .turbo:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--gold-dark); }
+  .turbo small { display: block; font-size: .7rem; font-weight: 600; opacity: .8; }
+  .turbo.x2 { background: linear-gradient(180deg, #ffb35c, #f07b1a 55%, #c4560a); color: #fff; box-shadow: 0 5px 0 #8f3d05; }
+  .turbo.x3 { background: linear-gradient(180deg, #ff7aa8, #e0245e 55%, #a3123f); color: #fff; box-shadow: 0 5px 0 #6e0a2a; animation: treme .25s infinite; }
+  @keyframes treme { 25% { transform: translateX(-1px) rotate(-1deg); } 75% { transform: translateX(1px) rotate(1deg); } }
+  .som { flex: 0 0 52px; font-size: 1.3rem; border: 0; border-radius: 14px; background: #f3e7cf; cursor: pointer; }
+
+  .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin-bottom: 12px; }
+  @media (max-width: 380px) { .campos { grid-template-columns: 1fr; } }
+  label { display: block; font-weight: 600; margin: 0 0 6px; font-size: .95rem; }
+  select, input {
+    width: 100%; font: inherit; font-size: 1.05rem;
+    padding: 11px 12px; border-radius: 12px;
+    border: 2px solid #e4d6bb; background: #fff; color: var(--ink);
+  }
+  input { text-transform: uppercase; letter-spacing: .15em; }
+  select:focus, input:focus { outline: none; border-color: var(--gold); }
+  .girar {
+    flex: 1; font: inherit; font-weight: 700; font-size: 1.3rem;
+    padding: 14px; border: 0; border-radius: 14px; cursor: pointer;
+    background: var(--red); color: #fff;
+    box-shadow: 0 5px 0 var(--red-dark);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .girar:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--red-dark); }
+  button:disabled { opacity: .6; cursor: default; }
+  .erro { color: var(--red); min-height: 1.4em; margin: 8px 0 0; font-weight: 600; }
+  .escondido { display: none !important; }
+
+  /* ----- quem já girou ----- */
+  .status { margin-top: 20px; padding-top: 16px; border-top: 2px dashed #e4d6bb; }
+  .status-titulo { margin: 0 0 10px; font-weight: 600; }
+  .status ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .status li { border-radius: 999px; padding: 4px 12px; font-size: .92rem; background: #f3e7cf; color: var(--muted); }
+  .status li.ok { background: #d8efe0; color: var(--green); font-weight: 600; }
+
+  /* ----- resultado ----- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 5;
+    background: rgba(10,25,17,.8);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .resultado { max-width: 400px; width: 100%; animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+  .res-cara {
+    width: 150px; height: 150px; margin: 8px auto 4px; border-radius: 50%; overflow: hidden;
+    border: 6px solid var(--gold); display: flex; align-items: center; justify-content: center;
+    font-size: 4rem; font-weight: 700; color: #fff;
+  }
+  .res-cara img { width: 100%; height: 100%; object-fit: cover; }
+  .resultado .nome { font-size: 2.3rem; font-weight: 700; color: var(--green); margin: 4px 0 10px; word-break: break-word; }
+  .segredo { color: var(--muted); font-size: .95rem; }
+  .resultado button { width: 100%; margin-top: 12px; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #confete { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+</style>
+</head>
+<body>
+<canvas id="neve"></canvas>
+<main>
+  <section class="card">
+    <h1 id="titulo">🎁 Amigo Secreto</h1>
+    <p class="sub">Escolha seu nome, digite sua senha e gire!</p>
+    <div class="info" id="info"></div>
+
+    <div class="roda-wrap">
+      <div class="ponteiro" id="ponteiro"></div>
+      <canvas id="roda"></canvas>
+      <div id="cara-grande"></div>
+    </div>
+
+    <form id="form" autocomplete="off">
+      <div class="campos">
+        <div>
+          <label for="nome">Quem é você?</label>
+          <select id="nome" required>
+            <option value="" disabled selected>Carregando…</option>
+          </select>
+        </div>
+        <div>
+          <label for="senha">Sua senha</label>
+          <input id="senha" type="password" autocapitalize="characters" spellcheck="false" required>
+        </div>
+      </div>
+      <div class="controles">
+        <button type="button" class="turbo" id="btn-turbo" title="Girar mais rápido">⚡ x1<small>TURBO</small></button>
+        <button type="submit" class="girar" id="btn-girar">🎰 GIRAR</button>
+        <button type="button" class="som" id="btn-som" title="Som">🔊</button>
+      </div>
+      <p class="erro" id="erro"></p>
+    </form>
+
+    <div id="status" class="status escondido">
+      <p class="status-titulo" id="status-titulo"></p>
+      <ul id="status-lista"></ul>
+    </div>
+  </section>
+</main>
+
+<div id="overlay" class="overlay escondido">
+  <div class="card resultado">
+    <p class="sub" style="margin:0" id="res-ola">Seu amigo secreto é…</p>
+    <div class="res-cara" id="res-cara"></div>
+    <div class="nome" id="res-nome"></div>
+    <p class="segredo">🤫 Guarde segredo! Não conte para ninguém.</p>
+    <button class="girar" id="btn-fechar">Fechar</button>
+  </div>
+</div>
+<canvas id="confete"></canvas>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  const CFG = window.AMIGO_CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+  const PI2 = Math.PI * 2;
+  const CORES = ['#c0392b', '#1e8449', '#d4a017', '#2471a3', '#7d3c98', '#ca6f1e'];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  // ---------- Supabase (só chama funções; nenhuma tabela é acessível) ----------
+  async function rpc(fn, args = {}) {
+    const r = await fetch(`${CFG.supabaseUrl}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: {
+        apikey: CFG.supabaseAnonKey,
+        Authorization: 'Bearer ' + CFG.supabaseAnonKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(args),
+      cache: 'no-store',
+    });
+    if (!r.ok) throw new Error('Falha ao falar com o servidor (' + r.status + ').');
+    return r.json();
+  }
+
+  // ---------- Estado ----------
+  let todos = [];            // nomes de todos
+  let fotos = {};            // nome -> Image (só depois de entrar)
+  let nomesRoda = [];        // fatias da roleta
+  let ordem = [];            // ordem embaralhada fixa
+  let rot = Math.random() * PI2;
+  let girando = false;
+  let turbo = 1;
+  let somLigado = true;
+
+  // ---------- Status / quem já girou ----------
+  async function carregarStatus(primeira = false) {
+    try {
+      const s = await rpc('amigo_status');
+      if (primeira) montarTela(s);
+      const ja = s.participantes.filter((p) => p.girou).length;
+      const total = s.participantes.length;
+      $('status-titulo').textContent = ja === total ? '🎉 Todo mundo já girou!' : `${ja} de ${total} já giraram`;
+      $('status-lista').innerHTML = s.participantes
+        .map((p) => `<li class="${p.girou ? 'ok' : ''}">${p.girou ? '✅' : '⏳'} ${esc(p.nome)}</li>`).join('');
+      $('status').classList.remove('escondido');
+    } catch (e) {
+      if (primeira) $('erro').textContent = 'Não consegui carregar o sorteio. Recarregue a página.';
+      console.warn(e);
+    }
+  }
+
+  function montarTela(s) {
+    document.title = s.titulo;
+    $('titulo').textContent = '🎁 ' + s.titulo;
+    const info = [];
+    if (s.data) info.push('📅 ' + s.data);
+    if (s.valor) info.push('💰 ' + s.valor);
+    $('info').innerHTML = info.map((t) => `<span>${esc(t)}</span>`).join('');
+
+    todos = s.participantes.map((p) => p.nome);
+    ordem = embaralhar(todos);
+    nomesRoda = ordem;
+    const sel = $('nome');
+    sel.innerHTML = '<option value="" disabled selected>Seu nome</option>';
+    for (const n of [...todos].sort((a, b) => a.localeCompare(b, 'pt-BR'))) {
+      const o = document.createElement('option');
+      o.value = o.textContent = n;
+      sel.appendChild(o);
+    }
+    desenhar();
+  }
+
+  function embaralhar(a) {
+    a = [...a];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  const corDe = (nome) => CORES[todos.indexOf(nome) % CORES.length] || CORES[0];
+  const inicial = (nome) => nome.trim().charAt(0).toUpperCase();
+
+  // ---------- Desenho da roleta ----------
+  const canvas = $('roda');
+  const ctx = canvas.getContext('2d');
+
+  function ajustarCanvas() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = r.width * dpr;
+    canvas.height = r.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    desenhar();
+  }
+  addEventListener('resize', ajustarCanvas);
+  document.fonts?.ready.then(desenhar);
+
+  function desenhar() {
+    const w = canvas.clientWidth, c = w / 2, R = c - 8;
+    ctx.clearRect(0, 0, w, w);
+    ctx.beginPath(); ctx.arc(c, c, R + 6, 0, PI2);
+    ctx.fillStyle = '#e0b33a'; ctx.fill();
+    const n = nomesRoda.length;
+    if (!n) return;
+    const a = PI2 / n;
+
+    for (let i = 0; i < n; i++) {
+      const nome = nomesRoda[i];
+      const ini = rot + i * a;
+      ctx.beginPath(); ctx.moveTo(c, c);
+      ctx.arc(c, c, R, ini, ini + a); ctx.closePath();
+      ctx.fillStyle = i % 2 ? '#a93226' : '#1e7a45';
+      if (n % 2 === 1 && i === n - 1) ctx.fillStyle = '#b8860b';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
+
+      ctx.save();
+      ctx.translate(c, c); ctx.rotate(ini + a / 2);
+
+      // cara perto da borda
+      const rf = Math.min(R * 0.2, Math.sin(a / 2) * R * 0.72 * 0.9);
+      const df = R - rf - 10;
+      ctx.save();
+      ctx.translate(df, 0); ctx.rotate(Math.PI / 2);
+      ctx.beginPath(); ctx.arc(0, 0, rf, 0, PI2); ctx.closePath();
+      ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.save(); ctx.clip();
+      const img = fotos[nome];
+      if (img && img.complete && img.naturalWidth) {
+        ctx.drawImage(img, -rf, -rf, rf * 2, rf * 2);
+      } else {
+        ctx.fillStyle = corDe(nome); ctx.fillRect(-rf, -rf, rf * 2, rf * 2);
+        ctx.fillStyle = '#fff';
+        ctx.font = `700 ${rf * 1.1}px Fredoka, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(inicial(nome), 0, rf * 0.06);
+      }
+      ctx.restore();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.restore();
+
+      // nome entre o miolo e a cara
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      let fs = Math.min(18, Math.max(10, R * a * 0.3));
+      ctx.font = `600 ${fs}px Fredoka, sans-serif`;
+      const max = df - rf - R * 0.2;
+      while (ctx.measureText(nome).width > max && fs > 9) { fs -= 1; ctx.font = `600 ${fs}px Fredoka, sans-serif`; }
+      ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 3;
+      ctx.fillText(nome, df - rf - 6, 0);
+      ctx.restore();
+    }
+
+    ctx.beginPath(); ctx.arc(c, c, R * 0.15, 0, PI2);
+    ctx.fillStyle = '#fdf8ee'; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#e0b33a'; ctx.stroke();
+    ctx.font = `${R * 0.15}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🎁', c, c + 1);
+  }
+
+  // índice da fatia que está debaixo do ponteiro (topo = -90°)
+  function fatiaNoPonteiro() {
+    const n = nomesRoda.length, a = PI2 / n;
+    let ang = (-Math.PI / 2 - rot) % PI2;
+    if (ang < 0) ang += PI2;
+    return Math.floor(ang / a) % n;
+  }
+
+  // ---------- Cara gigante + som ----------
+  let ultimaFatia = -1, ultimoPulo = 0;
+  function preencherCara(el, nome) {
+    const img = fotos[nome];
+    el.style.background = img ? '#000' : corDe(nome);
+    el.innerHTML = img ? `<img src="${img.src}" alt="">` : esc(inicial(nome));
+  }
+  function aoPassarFatia(agora) {
+    const i = fatiaNoPonteiro();
+    if (i === ultimaFatia) return;
+    ultimaFatia = i;
+    tique();
+    const p = $('ponteiro');
+    p.classList.remove('tique'); void p.offsetWidth; p.classList.add('tique');
+    if (agora - ultimoPulo < 140) return; // muito rápido: não dá pra ver mesmo
+    ultimoPulo = agora;
+    const el = $('cara-grande');
+    preencherCara(el, nomesRoda[i]);
+    el.classList.remove('pula', 'fica'); void el.offsetWidth; el.classList.add('pula');
+  }
+
+  let audio;
+  function tique() {
+    if (!somLigado) return;
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'square'; o.frequency.value = 900 + Math.random() * 200;
+      g.gain.setValueAtTime(0.06, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.05);
+      o.connect(g).connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + 0.05);
+    } catch {}
+  }
+  function fanfarra() {
+    if (!somLigado || !audio) return;
+    [523, 659, 784, 1047].forEach((f, k) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      const t = audio.currentTime + k * 0.12;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g).connect(audio.destination);
+      o.start(t); o.stop(t + 0.35);
+    });
+  }
+
+  $('btn-som').addEventListener('click', () => {
+    somLigado = !somLigado;
+    $('btn-som').textContent = somLigado ? '🔊' : '🔇';
+  });
+
+  $('btn-turbo').addEventListener('click', () => {
+    turbo = turbo === 3 ? 1 : turbo + 1;
+    const b = $('btn-turbo');
+    b.className = 'turbo' + (turbo > 1 ? ' x' + turbo : '');
+    b.innerHTML = `${turbo === 3 ? '🔥' : '⚡'} x${turbo}<small>TURBO</small>`;
+  });
+
+  // gira devagar enquanto ninguém está girando
+  (function ocioso() {
+    if (!girando) { rot += 0.003; desenhar(); }
+    requestAnimationFrame(ocioso);
+  })();
+
+  // ao escolher o nome, a pessoa sai da roleta (ninguém tira a si mesmo)
+  $('nome').addEventListener('change', () => {
+    nomesRoda = ordem.filter((n) => n !== $('nome').value);
+    $('erro').textContent = '';
+    desenhar();
+  });
+
+  // ---------- Giro ----------
+  // Avança "progresso" de 0 a 1 com velocidade multiplicada pelo turbo
+  // (dá pra apertar o turbo no meio do giro).
+  function girarPara(alvo) {
+    return new Promise((pronto) => {
+      const n = nomesRoda.length, a = PI2 / n;
+      const i = nomesRoda.indexOf(alvo);
+      const folga = (Math.random() - 0.5) * a * 0.6;
+      let fim = -Math.PI / 2 - (i + 0.5) * a - folga;
+      const voltas = 7 + Math.floor(Math.random() * 3);
+      fim += PI2 * Math.ceil((rot + voltas * PI2 - fim) / PI2);
+      const inicio = rot, dur = 9000;
+      const ease = (t) => 1 - Math.pow(1 - t, 4);
+      let p = 0, antes = performance.now();
+      ultimaFatia = fatiaNoPonteiro();
+      (function passo(agora) {
+        p = Math.min(1, p + ((agora - antes) / dur) * turbo);
+        antes = agora;
+        rot = inicio + (fim - inicio) * ease(p);
+        desenhar();
+        aoPassarFatia(agora);
+        if (p < 1) requestAnimationFrame(passo); else pronto();
+      })(antes);
+    });
+  }
+
+  function travar(sim) {
+    for (const id of ['nome', 'senha', 'btn-girar']) $(id).disabled = sim;
+  }
+
+  function carregarFotos(mapa) {
+    fotos = {};
+    const espera = [];
+    for (const [nome, src] of Object.entries(mapa || {})) {
+      if (!src) continue;
+      const img = new Image();
+      espera.push(new Promise((ok) => { img.onload = img.onerror = ok; }));
+      img.src = src;
+      fotos[nome] = img;
+    }
+    return Promise.all(espera);
+  }
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (girando) return;
+    const nome = $('nome').value;
+    const senha = $('senha').value.trim().toUpperCase().replace(/\s+/g, '');
+    $('erro').textContent = '';
+    if (!nome) { $('erro').textContent = 'Escolha seu nome.'; return; }
+    if (!senha) { $('erro').textContent = 'Digite sua senha.'; return; }
+
+    // destrava o áudio no clique (exigência dos navegadores)
+    try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+
+    travar(true);
+    $('btn-girar').textContent = 'Conferindo…';
+    let alvo;
+    try {
+      const ent = await rpc('amigo_entrar', { p_nome: nome, p_senha: senha });
+      if (ent.erro) throw new Error(ent.erro);
+      await carregarFotos(ent.fotos);
+      const g = await rpc('amigo_girar', { p_nome: nome, p_senha: senha });
+      if (g.erro) throw new Error(g.erro);
+      alvo = g.tirou;
+    } catch (err) {
+      $('erro').textContent = err.message || 'Algo deu errado.';
+      $('btn-girar').textContent = '🎰 GIRAR';
+      travar(false);
+      $('senha').select();
+      return;
+    }
+
+    girando = true;
+    $('btn-girar').textContent = 'Girando…';
+    desenhar();
+    await girarPara(alvo);
+
+    const el = $('cara-grande');
+    preencherCara(el, alvo);
+    el.classList.remove('pula'); void el.offsetWidth; el.classList.add('fica');
+    fanfarra();
+    await new Promise((r) => setTimeout(r, 900));
+
+    $('res-ola').textContent = `${nome}, seu amigo secreto é…`;
+    preencherCara($('res-cara'), alvo);
+    $('res-nome').textContent = alvo;
+    $('overlay').classList.remove('escondido');
+    confete();
+    carregarStatus();
+  });
+
+  $('btn-fechar').addEventListener('click', () => {
+    $('overlay').classList.add('escondido');
+    $('cara-grande').classList.remove('fica', 'pula');
+    $('res-nome').textContent = '';
+    $('res-cara').innerHTML = '';
+    $('senha').value = '';
+    $('nome').value = '';
+    fotos = {};           // esconde as fotos de novo para o próximo
+    nomesRoda = ordem;
+    girando = false;
+    $('btn-girar').textContent = '🎰 GIRAR';
+    travar(false);
+  });
+
+  // ---------- Confete ----------
+  function confete() {
+    const cv = $('confete'), cx = cv.getContext('2d');
+    cv.width = innerWidth; cv.height = innerHeight;
+    const ps = Array.from({ length: 180 }, () => ({
+      x: innerWidth / 2, y: innerHeight / 2.2,
+      vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 14 - 4,
+      r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+      w: 6 + Math.random() * 6, h: 4 + Math.random() * 4,
+      c: ['#c0392b', '#1e8449', '#e0b33a', '#fff', '#2471a3'][Math.floor(Math.random() * 5)],
+    }));
+    const t0 = performance.now();
+    (function anim(t) {
+      cx.clearRect(0, 0, cv.width, cv.height);
+      for (const p of ps) {
+        p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r);
+        cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
+      }
+      if (t - t0 < 4000) requestAnimationFrame(anim);
+      else cx.clearRect(0, 0, cv.width, cv.height);
+    })(t0);
+  }
+
+  // ---------- Neve de fundo ----------
+  (() => {
+    const cv = $('neve'), cx = cv.getContext('2d');
+    let flocos = [];
+    function tam() {
+      cv.width = innerWidth; cv.height = innerHeight;
+      flocos = Array.from({ length: Math.round(innerWidth / 12) }, () => ({
+        x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+        r: 1 + Math.random() * 2.5, v: 0.3 + Math.random() * 0.8, d: Math.random() * 6,
+      }));
+    }
+    tam(); addEventListener('resize', tam);
+    (function anim(t) {
+      cx.clearRect(0, 0, cv.width, cv.height);
+      cx.fillStyle = 'rgba(255,255,255,.7)';
+      for (const f of flocos) {
+        f.y += f.v; f.x += Math.sin(t / 1500 + f.d) * 0.3;
+        if (f.y > cv.height) { f.y = -5; f.x = Math.random() * cv.width; }
+        cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, PI2); cx.fill();
+      }
+      requestAnimationFrame(anim);
+    })(0);
+  })();
+
+  ajustarCanvas();
+  carregarStatus(true);
+  setInterval(carregarStatus, 20000);
+})();
+</script>
+</body>
+</html>
