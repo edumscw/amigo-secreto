@@ -47,13 +47,6 @@
   .sub { margin: 0 0 12px; color: var(--muted); }
   .info { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
   .info span { background: #f3e7cf; border-radius: 999px; padding: 4px 12px; font-size: .9rem; }
-  .faixa-teste {
-    margin: -6px -6px 14px; padding: 10px 12px; border-radius: 14px;
-    background: repeating-linear-gradient(-45deg, #ffe27a 0 14px, #ffd23f 14px 28px);
-    color: #3b2a00; font-size: .9rem; line-height: 1.35;
-  }
-  .modo-teste .card { outline: 4px dashed #e0b33a; outline-offset: 4px; }
-  input::placeholder { text-transform: none; letter-spacing: normal; font-size: .85rem; }
 
   /* ----- roleta ----- */
   .roda-wrap { position: relative; width: 100%; max-width: 380px; margin: 18px auto 14px; aspect-ratio: 1; }
@@ -162,10 +155,6 @@
 <canvas id="neve"></canvas>
 <main>
   <section class="card">
-    <div id="faixa-teste" class="faixa-teste escondido">
-      🧪 MODO TESTE: gire à vontade, <b>não vale</b> e nada é gravado.
-      A senha é opcional e só serve para mostrar as fotos.
-    </div>
     <h1 id="titulo">🎁 Amigo Secreto</h1>
     <p class="sub">Escolha seu nome, digite sua senha e gire!</p>
     <div class="info" id="info"></div>
@@ -219,15 +208,6 @@
 <script>
 (() => {
   const CFG = window.AMIGO_CONFIG || {};
-  // ?teste no endereço: giro de mentira, nada é gravado no banco
-  const TESTE = new URLSearchParams(location.search).has('teste') || !!window.AMIGO_TESTE_LOCAL;
-  const FOTOS_LOCAIS = window.AMIGO_TESTE_LOCAL ? window.AMIGO_TESTE_LOCAL.fotos : null;
-  if (TESTE) {
-    document.body.classList.add('modo-teste');
-    document.getElementById('faixa-teste').classList.remove('escondido');
-    document.getElementById('senha').required = false;
-    document.getElementById('senha').placeholder = 'opcional (p/ ver fotos)';
-  }
   const $ = (id) => document.getElementById(id);
   const PI2 = Math.PI * 2;
   const CORES = ['#c0392b', '#1e8449', '#d4a017', '#2471a3', '#7d3c98', '#ca6f1e'];
@@ -572,7 +552,7 @@
     const senha = $('senha').value.trim().toUpperCase().replace(/\s+/g, '');
     $('erro').textContent = '';
     if (!nome) { $('erro').textContent = 'Escolha seu nome.'; return; }
-    if (!senha && !TESTE) { $('erro').textContent = 'Digite sua senha.'; return; }
+    if (!senha) { $('erro').textContent = 'Digite sua senha.'; return; }
 
     // destrava o áudio no clique (exigência dos navegadores)
     try { prepararAudio(); audio.resume(); } catch {}
@@ -581,24 +561,12 @@
     $('btn-girar').textContent = 'Conferindo…';
     let alvo;
     try {
-      if (TESTE) {
-        // MODO TESTE: nada é gravado. A senha (opcional) só serve para ver as fotos.
-        if (FOTOS_LOCAIS) {
-          await carregarFotos(FOTOS_LOCAIS);
-        } else if (senha) {
-          const ent = await rpc('amigo_entrar', { p_nome: nome, p_senha: senha });
-          if (ent.erro) throw new Error(ent.erro);
-          await carregarFotos(ent.fotos);
-        }
-        alvo = nomesRoda[Math.floor(Math.random() * nomesRoda.length)];
-      } else {
-        const ent = await rpc('amigo_entrar', { p_nome: nome, p_senha: senha });
-        if (ent.erro) throw new Error(ent.erro);
-        await carregarFotos(ent.fotos);
-        const g = await rpc('amigo_girar', { p_nome: nome, p_senha: senha });
-        if (g.erro) throw new Error(g.erro);
-        alvo = g.tirou;
-      }
+      const ent = await rpc('amigo_entrar', { p_nome: nome, p_senha: senha });
+      if (ent.erro) throw new Error(ent.erro);
+      await carregarFotos(ent.fotos);
+      const g = await rpc('amigo_girar', { p_nome: nome, p_senha: senha });
+      if (g.erro) throw new Error(g.erro);
+      alvo = g.tirou;
     } catch (err) {
       $('erro').textContent = err.message || 'Algo deu errado.';
       $('btn-girar').textContent = '🎰 GIRAR';
@@ -620,14 +588,12 @@
     try { tcharam(); } catch {}
     await new Promise((r) => setTimeout(r, 900));
 
-    $('res-ola').textContent = TESTE
-      ? `🧪 TESTE — ${nome}, nesse teste saiu…`
-      : `${nome}, seu amigo secreto é…`;
+    $('res-ola').textContent = `${nome}, seu amigo secreto é…`;
     preencherCara($('res-cara'), alvo);
     $('res-nome').textContent = alvo;
     $('overlay').classList.remove('escondido');
     confete();
-    if (!TESTE) carregarStatus();
+    carregarStatus();
   });
 
   $('btn-fechar').addEventListener('click', () => {
@@ -637,7 +603,7 @@
     $('res-cara').innerHTML = '';
     $('senha').value = '';
     $('nome').value = '';
-    if (!FOTOS_LOCAIS) fotos = {};  // esconde as fotos de novo para o próximo
+    fotos = {};           // esconde as fotos de novo para o próximo
     nomesRoda = ordem;
     girando = false;
     $('btn-girar').textContent = '🎰 GIRAR';
@@ -693,7 +659,6 @@
   })();
 
   ajustarCanvas();
-  if (FOTOS_LOCAIS) carregarFotos(FOTOS_LOCAIS).then(desenhar);
   carregarStatus(true);
   setInterval(carregarStatus, 20000);
 })();
