@@ -220,7 +220,8 @@
 (() => {
   const CFG = window.AMIGO_CONFIG || {};
   // ?teste no endereço: giro de mentira, nada é gravado no banco
-  const TESTE = new URLSearchParams(location.search).has('teste');
+  const TESTE = new URLSearchParams(location.search).has('teste') || !!window.AMIGO_TESTE_LOCAL;
+  const FOTOS_LOCAIS = window.AMIGO_TESTE_LOCAL ? window.AMIGO_TESTE_LOCAL.fotos : null;
   if (TESTE) {
     document.body.classList.add('modo-teste');
     document.getElementById('faixa-teste').classList.remove('escondido');
@@ -582,7 +583,9 @@
     try {
       if (TESTE) {
         // MODO TESTE: nada é gravado. A senha (opcional) só serve para ver as fotos.
-        if (senha) {
+        if (FOTOS_LOCAIS) {
+          await carregarFotos(FOTOS_LOCAIS);
+        } else if (senha) {
           const ent = await rpc('amigo_entrar', { p_nome: nome, p_senha: senha });
           if (ent.erro) throw new Error(ent.erro);
           await carregarFotos(ent.fotos);
@@ -634,7 +637,7 @@
     $('res-cara').innerHTML = '';
     $('senha').value = '';
     $('nome').value = '';
-    fotos = {};           // esconde as fotos de novo para o próximo
+    if (!FOTOS_LOCAIS) fotos = {};  // esconde as fotos de novo para o próximo
     nomesRoda = ordem;
     girando = false;
     $('btn-girar').textContent = '🎰 GIRAR';
@@ -690,6 +693,7 @@
   })();
 
   ajustarCanvas();
+  if (FOTOS_LOCAIS) carregarFotos(FOTOS_LOCAIS).then(desenhar);
   carregarStatus(true);
   setInterval(carregarStatus, 20000);
 })();

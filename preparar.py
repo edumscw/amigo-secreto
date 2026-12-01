@@ -7,6 +7,7 @@
   python3 preparar.py fotos      só atualiza as fotos (não mexe em senhas/sorteio)
   python3 preparar.py zerar      zera o sorteio (mantém senhas e fotos)
   python3 preparar.py ver        mostra quantos já giraram
+  python3 preparar.py teste      gera teste-com-fotos.html (local, não vale)
 
 Precisa de: config.js (URL e chave pública) e admin.secret (chave de admin).
 Nenhum comando mostra quem tirou quem.
@@ -120,8 +121,38 @@ def fotos():
         print(('📷 ' if arq else '—  ') + nome)
 
 
+def teste_local():
+    """Gera teste-com-fotos.html: abre com 2 cliques, não fala com o banco."""
+    cfg, nomes = ler_nomes()
+    zooms = cfg.get('zoom', {})
+    fotos = {n: foto_data_url(a, zooms.get(n, 1)) for n in nomes if (a := achar_foto(n))}
+    status = {'titulo': cfg.get('titulo') or 'Amigo Secreto', 'data': cfg.get('data') or None,
+              'valor': cfg.get('valor') or None,
+              'participantes': [{'nome': n, 'girou': False} for n in sorted(nomes, key=str.casefold)]}
+    falso = f"""<script>
+// TESTE LOCAL: nada sai deste arquivo, nenhum dado vai para o Supabase.
+window.AMIGO_CONFIG = {{ supabaseUrl: 'http://teste-local', supabaseAnonKey: 'x' }};
+window.AMIGO_TESTE_LOCAL = {{ fotos: {json.dumps(fotos)} }};
+const STATUS_FALSO = {json.dumps(status, ensure_ascii=False)};
+window.fetch = async () => new Response(JSON.stringify(STATUS_FALSO), {{ headers: {{ 'Content-Type': 'application/json' }} }});
+</script>"""
+    ajuste = """<script>
+document.getElementById('faixa-teste').innerHTML = '🧪 <b>TESTE LOCAL</b> com fotos: gire à vontade, não vale e nada é gravado.';
+document.getElementById('senha').closest('div').style.display = 'none';
+document.querySelector('.campos').style.gridTemplateColumns = '1fr';
+document.getElementById('status').remove();
+</script>"""
+    html = (AQUI / 'index.html').read_text(encoding='utf-8')
+    html = html.replace('<script src="config.js"></script>', falso, 1).replace('</body>', ajuste + '\n</body>', 1)
+    saida = AQUI / 'teste-com-fotos.html'
+    saida.write_text(html, encoding='utf-8')
+    print(f'Gerado {saida} ({len(fotos)} fotos). Abra com dois cliques. Não vai para o GitHub.')
+
+
 acao = sys.argv[1] if len(sys.argv) > 1 else 'cadastrar'
-if acao == 'cadastrar':
+if acao == 'teste':
+    teste_local()
+elif acao == 'cadastrar':
     cadastrar()
 elif acao == 'fotos':
     fotos()
