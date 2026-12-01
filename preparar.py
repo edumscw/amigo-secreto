@@ -5,6 +5,8 @@
                                  gera senhas NOVAS e ZERA o sorteio.
                                  Senhas vão para senhas.txt (fora do GitHub).
   python3 preparar.py fotos      só atualiza as fotos (não mexe em senhas/sorteio)
+  python3 preparar.py adicionar  inclui gente nova de config.json MANTENDO as senhas
+                                 de quem já tem (só enquanto ninguém girou)
   python3 preparar.py zerar      zera o sorteio (mantém senhas e fotos)
   python3 preparar.py ver        mostra quantos já giraram
 
@@ -16,6 +18,7 @@ import io
 import json
 import re
 import secrets
+import unicodedata
 import sys
 import urllib.request
 from pathlib import Path
@@ -54,12 +57,17 @@ def admin(acao, dados=None):
     return resp
 
 
+def mesmo_nome(a, b):
+    norm = lambda s: unicodedata.normalize('NFC', s).casefold()
+    return norm(a) == norm(b)
+
+
 def achar_foto(nome):
     pasta = AQUI / 'fotos'
     if not pasta.is_dir():
         return None
     for arq in sorted(pasta.iterdir()):
-        if arq.stem.casefold() == nome.casefold() and arq.suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp'}:
+        if mesmo_nome(arq.stem, nome) and arq.suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp'}:
             return arq
     return None
 
@@ -87,12 +95,28 @@ def ler_nomes():
     return cfg, nomes
 
 
-def cadastrar():
+def senhas_atuais():
+    arq = AQUI / 'senhas.txt'
+    if not arq.exists():
+        return {}
+    pares = (l.split(': ', 1) for l in arq.read_text(encoding='utf-8').splitlines()
+             if ': ' in l and not l.startswith('Senhas'))
+    return {n.strip(): s.strip() for n, s in pares}
+
+
+def cadastrar(manter_senhas=False):
     cfg, nomes = ler_nomes()
     zooms = cfg.get('zoom', {})
+    antigas = senhas_atuais() if manter_senhas else {}
+    if manter_senhas:
+        r = admin('ver')
+        if r['giraram']:
+            raise SystemExit(f"{r['giraram']} pessoa(s) já giraram. Recadastrar agora apagaria esses resultados; "
+                             'me chame para adicionar sem zerar.')
     participantes, senhas, sem_foto = [], [], []
+    novos = [n for n in nomes if n not in antigas]
     for nome in nomes:
-        senha = ''.join(secrets.choice(ALFABETO) for _ in range(6))
+        senha = antigas.get(nome) or ''.join(secrets.choice(ALFABETO) for _ in range(6))
         senhas.append(f'{nome}: {senha}')
         h = bcrypt.hashpw(senha.encode(), bcrypt.gensalt(rounds=10, prefix=b'2a')).decode()
         arq = achar_foto(nome)
@@ -107,6 +131,8 @@ def cadastrar():
         + '\n'.join(senhas) + '\n', encoding='utf-8')
     (AQUI / 'senhas.txt').chmod(0o600)
     print(f"Cadastrados {resp['participantes']} participantes; sorteio zerado. Senhas em senhas.txt.")
+    if manter_senhas:
+        print('Senhas mantidas; senha nova só para:', ', '.join(novos) or 'ninguém')
     if sem_foto:
         print('Sem foto (vai aparecer a inicial):', ', '.join(sem_foto))
 
@@ -123,6 +149,8 @@ def fotos():
 acao = sys.argv[1] if len(sys.argv) > 1 else 'cadastrar'
 if acao == 'cadastrar':
     cadastrar()
+elif acao == 'adicionar':
+    cadastrar(manter_senhas=True)
 elif acao == 'fotos':
     fotos()
 elif acao in ('zerar', 'ver'):
